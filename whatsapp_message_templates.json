@@ -1,0 +1,118 @@
+{
+  "templates": [
+    {
+      "name": "registration_followup",
+      "language": "en",
+      "content": "Hello! We noticed you had some questions about our service. Would you like to complete your registration or do you need any assistance? Our team is here to help.",
+      "variables": []
+    },
+    {
+      "name": "registration_reminder",
+      "language": "en",
+      "content": "Hi there! Just a friendly reminder that your registration is still pending. Complete it now to access all our features. Need help? Just reply to this message.",
+      "variables": []
+    },
+    {
+      "name": "question_followup",
+      "language": "en",
+      "content": "Hello! We noticed you had a question about {{1}}. Did you get the information you needed? If not, I'd be happy to help.",
+      "variables": ["topic"]
+    },
+    {
+      "name": "special_offer",
+      "language": "en",
+      "content": "Hi there! As someone who's shown interest in our service, we'd like to offer you a special 20% discount if you complete your registration within the next 48 hours. Just use code WELCOME20 at checkout.",
+      "variables": []
+    },
+    {
+      "name": "registration_followup_es",
+      "language": "es",
+      "content": "¡Hola! Notamos que tenías algunas preguntas sobre nuestro servicio. ¿Te gustaría completar tu registro o necesitas ayuda? Nuestro equipo está aquí para ayudarte.",
+      "variables": []
+    },
+    {
+      "name": "registration_followup_fr",
+      "language": "fr",
+      "content": "Bonjour ! Nous avons remarqué que vous aviez des questions sur notre service. Souhaitez-vous compléter votre inscription ou avez-vous besoin d'aide ? Notre équipe est là pour vous aider.",
+      "variables": []
+    },
+    {
+      "name": "webinar_invitation",
+      "language": "en",
+      "content": "Hello! We're hosting a free webinar on {{1}} at {{2}}. As someone interested in our services, we thought you might like to join. Reply YES to register.",
+      "variables": ["topic", "date_time"]
+    },
+    {
+      "name": "feedback_request",
+      "language": "en",
+      "content": "Hi there! We value your opinion. Could you take a moment to tell us why you didn't complete your registration? This will help us improve our service.",
+      "variables": []
+    },
+    {
+      "name": "support_agent_intro",
+      "language": "en",
+      "content": "Hello! I'm {{1}} from the support team. I noticed you had some questions about our service. I'm here to personally assist you with completing your registration or answering any questions you might have.",
+      "variables": ["agent_name"]
+    },
+    {
+      "name": "feature_highlight",
+      "language": "en",
+      "content": "Did you know? Our service includes {{1}} which helps you {{2}}. Complete your registration to access this and many other features!",
+      "variables": ["feature_name", "feature_benefit"]
+    }
+  ],
+  "usage_guidelines": {
+    "best_practices": [
+      "Send follow-up messages during business hours in the recipient's time zone",
+      "Limit follow-ups to a maximum of 3 messages per lead",
+      "Space follow-up messages at least 48 hours apart",
+      "Personalize messages whenever possible",
+      "Always provide a clear way for recipients to opt out"
+    ],
+    "compliance": [
+      "All messages must comply with WhatsApp Business Policy",
+      "Do not send promotional content unless the user has opted in",
+      "Include opt-out instructions in marketing messages",
+      "Respect user privacy and data protection regulations",
+      "Do not send messages to users who have opted out"
+    ]
+  },
+  "scheduling": {
+    "optimal_times": [
+      {
+        "day": "Monday",
+        "time_ranges": ["10:00-12:00", "14:00-16:00"]
+      },
+      {
+        "day": "Tuesday",
+        "time_ranges": ["10:00-12:00", "14:00-16:00"]
+      },
+      {
+        "day": "Wednesday",
+        "time_ranges": ["10:00-12:00", "14:00-16:00"]
+      },
+      {
+        "day": "Thursday",
+        "time_ranges": ["10:00-12:00", "14:00-16:00"]
+      },
+      {
+        "day": "Friday",
+        "time_ranges": ["10:00-12:00", "14:00-15:00"]
+      }
+    ],
+    "avoid_times": [
+      {
+        "day": "all",
+        "time_ranges": ["00:00-08:00", "20:00-23:59"]
+      },
+      {
+        "day": "Saturday",
+        "time_ranges": ["00:00-09:00", "18:00-23:59"]
+      },
+      {
+        "day": "Sunday",
+        "time_ranges": ["all"]
+      }
+    ]
+  }
+}

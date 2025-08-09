@@ -1,0 +1,353 @@
+{
+  "name": "weekly_whatsapp_leads_followup_v2",
+  "nodes": [
+    {
+      "name": "Trigger",
+      "type": "n8n-nodes-base.cron",
+      "parameters": {
+        "schedule": {
+          "weekly": [
+            {
+              "dayOfWeek": "1",
+              "hour": 9,
+              "minute": 0
+            }
+          ]
+        }
+      },
+      "position": [0, 0]
+    },
+    {
+      "name": "Fetch_WhatsApp_Messages",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "url": "https://api.360dialog.com/messages",
+        "method": "GET",
+        "authentication": "headerAuth",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "D360-API-KEY",
+              "value": "={{$node[\"Get_API_Credentials\"].json[\"apiKey\"]}}"
+            }
+          ]
+        }
+      },
+      "position": [200, 0]
+    },
+    {
+      "name": "Extract_Chat_And_Phone",
+      "type": "n8n-nodes-base.function",
+      "parameters": {
+        "functionCode": "// Parse phone and chat text from API result\nconst messages = items[0].json.messages || [];\nconst result = [];\n\n// Group messages by conversation\nconst conversations = {};\n\nfor (const message of messages) {\n  // Extract phone number from the conversation ID\n  const phone = message.conversation.id.split(':')[1];\n  \n  if (!conversations[phone]) {\n    conversations[phone] = [];\n  }\n  \n  // Add message to the conversation\n  if (message.type === 'text' && message.text && message.text.body) {\n    conversations[phone].push({\n      timestamp: message.timestamp,\n      direction: message.from === phone ? 'incoming' : 'outgoing',\n      text: message.text.body\n    });\n  }\n}\n\n// Process each conversation\nfor (const phone in conversations) {\n  // Sort messages by timestamp\n  const sortedMessages = conversations[phone].sort((a, b) => a.timestamp - b.timestamp);\n  \n  // Create a readable chat transcript\n  let chatText = '';\n  for (const msg of sortedMessages) {\n    const sender = msg.direction === 'incoming' ? 'Customer' : 'Support';\n    chatText += `${sender}: ${msg.text}\n`;\n  }\n  \n  // Create a shorter excerpt for notifications (last 3 messages)\n  const recentMessages = sortedMessages.slice(-3);\n  let chatExcerpt = '';\n  for (const msg of recentMessages) {\n    const sender = msg.direction === 'incoming' ? 'Customer' : 'Support';\n    chatExcerpt += `${sender}: ${msg.text}\n`;\n  }\n  \n  result.push({\n    json: {\n      phone,\n      chat_text: chatText,\n      chat_excerpt: chatExcerpt,\n      message_count: sortedMessages.length,\n      last_message_date: new Date(sortedMessages[sortedMessages.length - 1].timestamp * 1000).toISOString()\n    }\n  });\n}\n\nreturn result;"
+      },
+      "position": [400, 0]
+    },
+    {
+      "name": "Classify_Registration_Status",
+      "type": "n8n-nodes-base.openai",
+      "parameters": {
+        "model": "gpt-4",
+        "prompt": "You are an assistant helping a sales team. From this conversation, tell me if the client has completed registration. Just respond 'Registered' or 'Not Registered'.\n{{$json[\"chat_text\"]}}",
+        "options": {
+          "temperature": 0.1,
+          "maxTokens": 10
+        }
+      },
+      "position": [600, 0]
+    },
+    {
+      "name": "Filter_Not_Registered",
+      "type": "n8n-nodes-base.if",
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json[\"text\"]}}",
+              "operation": "contains",
+              "value2": "Not Registered"
+            }
+          ]
+        }
+      },
+      "position": [800, 0]
+    },
+    {
+      "name": "Classify_Unclosed_Inquiry",
+      "type": "n8n-nodes-base.openai",
+      "parameters": {
+        "model": "gpt-4",
+        "prompt": "You're a customer support assistant. Read this chat and decide if the client has an unresolved question or incomplete interaction (e.g., unanswered query, confusion, no conclusion). Respond with 'Closed' or 'Unclosed Inquiry'.\n{{$json[\"chat_text\"]}}",
+        "options": {
+          "temperature": 0.1,
+          "maxTokens": 20
+        }
+      },
+      "position": [1000, 0]
+    },
+    {
+      "name": "Filter_Unclosed_Inquiries",
+      "type": "n8n-nodes-base.if",
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json[\"text\"]}}",
+              "operation": "contains",
+              "value2": "Unclosed Inquiry"
+            }
+          ]
+        }
+      },
+      "position": [1200, 0]
+    },
+    {
+      "name": "Get_API_Credentials",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "url": "https://your-credential-service.com/api/whatsapp-credentials",
+        "method": "GET",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "position": [0, 200]
+    },
+    {
+      "name": "Create_Excel_Report_Unregistered",
+      "type": "n8n-nodes-base.googleSheets",
+      "parameters": {
+        "operation": "append",
+        "sheetId": "YOUR_SHEET_ID",
+        "range": "UnregisteredLeads!A1",
+        "options": {
+          "valueInputMode": "RAW"
+        },
+        "columns": [
+          {
+            "column": "A",
+            "value": "={{$json[\"phone\"]}}"
+          },
+          {
+            "column": "B",
+            "value": "={{$json[\"last_message_date\"]}}"
+          },
+          {
+            "column": "C",
+            "value": "={{$json[\"chat_excerpt\"]}}"
+          },
+          {
+            "column": "D",
+            "value": "={{$json[\"message_count\"]}}"
+          },
+          {
+            "column": "E",
+            "value": "Not Registered"
+          }
+        ]
+      },
+      "position": [1000, -200]
+    },
+    {
+      "name": "Send_Email_Unclosed_Inquiries",
+      "type": "n8n-nodes-base.emailSend",
+      "parameters": {
+        "fromEmail": "bot@yourdomain.com",
+        "toEmail": "inquiries@yourdomain.com",
+        "subject": "Unclosed Client Inquiry Alert – {{$json[\"phone\"]}}",
+        "text": "Client Phone: {{$json[\"phone\"]}}\
+Chat Extract: {{$json[\"chat_excerpt\"]}}\
+Status: Not Registered | Unclosed Inquiry\
+Please follow up to close this conversation or resolve pending issues.\
+\
+Last Message Date: {{$json[\"last_message_date\"]}}\
+Total Messages: {{$json[\"message_count\"]}}",
+        "options": {
+          "attachments": "={{[{name: 'chat_transcript.txt', content: $json[\"chat_text\"]}]}}"
+        }
+      },
+      "position": [1400, 0]
+    },
+    {
+      "name": "Create_Calendar_Reminder",
+      "type": "n8n-nodes-base.microsoftOutlookCalendar",
+      "parameters": {
+        "resource": "event",
+        "operation": "create",
+        "calendar": "primary",
+        "subject": "Follow-up on Unregistered Clients",
+        "body": "Link to Excel: https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID\
+\
+Unclosed Inquiries from this week's report:\
+{{$json[\"phone\"]}}: {{$json[\"chat_excerpt\"]}}",
+        "start": "={{$now}}",
+        "end": "={{$now.plus({hours: 1})}}",
+        "additionalFields": {
+          "importance": "high",
+          "reminderMinutesBeforeStart": 15
+        }
+      },
+      "position": [1200, -200]
+    },
+    {
+      "name": "Send_WhatsApp_Followup",
+      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "url": "https://api.360dialog.com/messages",
+        "method": "POST",
+        "authentication": "headerAuth",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "D360-API-KEY",
+              "value": "={{$node[\"Get_API_Credentials\"].json[\"apiKey\"]}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "jsonParameters": true,
+        "bodyParametersJson": "={\n  \"to\": $json[\"phone\"],\n  \"type\": \"text\",\n  \"text\": {\n    \"body\": \"Hello! We noticed you had some questions about our service. Would you like to complete your registration or do you need any assistance? Our team is here to help.\",\n    \"preview_url\": false\n  }\n}"
+      },
+      "position": [1600, 0]
+    },
+    {
+      "name": "Log_Activity",
+      "type": "n8n-nodes-base.function",
+      "parameters": {
+        "functionCode": "// Log all follow-up activities\nconst now = new Date().toISOString();\nconst logEntry = {\n  timestamp: now,\n  action: 'weekly_followup',\n  phone: items[0].json.phone,\n  status: 'Not Registered | Unclosed Inquiry',\n  actions_taken: [\n    'Added to spreadsheet',\n    'Sent email alert',\n    'Created calendar reminder',\n    'Sent WhatsApp follow-up'\n  ],\n  success: true\n};\n\n// You could save this to a database or send to a logging service\nreturn [{json: logEntry}];"
+      },
+      "position": [1800, 0]
+    }
+  ],
+  "connections": {
+    "Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get_API_Credentials",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get_API_Credentials": {
+      "main": [
+        [
+          {
+            "node": "Fetch_WhatsApp_Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch_WhatsApp_Messages": {
+      "main": [
+        [
+          {
+            "node": "Extract_Chat_And_Phone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract_Chat_And_Phone": {
+      "main": [
+        [
+          {
+            "node": "Classify_Registration_Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify_Registration_Status": {
+      "main": [
+        [
+          {
+            "node": "Filter_Not_Registered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter_Not_Registered": {
+      "main": [
+        [
+          {
+            "node": "Classify_Unclosed_Inquiry",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create_Excel_Report_Unregistered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify_Unclosed_Inquiry": {
+      "main": [
+        [
+          {
+            "node": "Filter_Unclosed_Inquiries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter_Unclosed_Inquiries": {
+      "main": [
+        [
+          {
+            "node": "Send_Email_Unclosed_Inquiries",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create_Calendar_Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send_Email_Unclosed_Inquiries": {
+      "main": [
+        [
+          {
+            "node": "Send_WhatsApp_Followup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send_WhatsApp_Followup": {
+      "main": [
+        [
+          {
+            "node": "Log_Activity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
